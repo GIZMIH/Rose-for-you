@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<title>Для тебя 🌹</title>
+<style>
+  * { box-sizing:border-box }
+  html,body { margin:0;width:100%;height:100%;overflow:hidden;background:#000; }
+  canvas { display:block;width:100vw;height:100vh; }
+  .message {
+    position:fixed;top:8%;left:0;width:100%;text-align:center;
+    color:#ff4e9b;font:700 14px monospace;letter-spacing:2px;
+    text-shadow:0 0 8px #ff006a,0 0 18px #9d003f;opacity:.82;
+    pointer-events:none;
+  }
+  .hint {
+    position:fixed;bottom:6%;left:0;width:100%;text-align:center;
+    color:#a72b63;font:12px monospace;letter-spacing:1px;
+    text-shadow:0 0 8px #ff006a;opacity:.65;pointer-events:none;
+  }
+</style>
+</head>
+<body>
+<canvas id="rose"></canvas>
+<div class="message">* ДЛЯ ТЕБЯ *</div>
+<div class="hint">🌹</div>
+<script>
+(() => {
+  const canvas = document.getElementById('rose');
+  const ctx = canvas.getContext('2d');
+  let W, H, DPR;
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = innerWidth; H = innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  addEventListener('resize', resize); resize();
+
+  const glyphs = ["тебя","для","*для тебя*","тебя*","д л я","♥"];
+  const particles = [];
+  // Rose composed of layered petal-shaped point clouds plus a spiral center.
+  const rand = (a,b) => a + Math.random()*(b-a);
+  for (let layer=0; layer<9; layer++) {
+    const petals = 7 + (layer%3);
+    for (let p=0; p<petals; p++) {
+      const angle = p*Math.PI*2/petals + layer*.19;
+      for (let i=0; i<240; i++) {
+        const u=Math.random(), v=rand(-1,1);
+        const width=.34*Math.sin(Math.PI*(u*.9+.05));
+        const r=.18 + u*(.62 + layer*.035);
+        const a=angle + v*width*1.35;
+        const x=r*Math.cos(a), y=r*Math.sin(a);
+        const z=.10 + .30*v*v + .20*Math.sin(Math.PI*u) + layer*.025;
+        particles.push({x,y,z,seed:rand(0,100),layer});
+      }
+    }
+  }
+  for(let i=0;i<1300;i++){
+    const t=i/1300, a=t*14*Math.PI, r=.025+.37*t;
+    particles.push({x:r*Math.cos(a),y:r*Math.sin(a),z:.45+.12*Math.sin(a),seed:rand(0,100),layer:10});
+  }
+  // Leaf/stem particles beneath the flower.
+  for(let i=0;i<900;i++){
+    const t=Math.random(), side=Math.random()<.5?-1:1;
+    const x=side*(.10+t*.48), y=.58+t*.78;
+    const z=.02+Math.sin(t*7)*.09;
+    particles.push({x,y,z,seed:rand(0,100),layer:11,leaf:true});
+  }
+
+  function frame(ms) {
+    ctx.fillStyle="#000"; ctx.fillRect(0,0,W,H);
+    const time=ms*.00022;
+    const rot=time, tilt=.12+Math.sin(time*.7)*.10;
+    const scale=Math.min(W*.31,H*.25);
+    const cx=W*.5, cy=H*.49;
+    const projected=[];
+    for(const p of particles){
+      const xr=p.x*Math.cos(rot)-p.y*Math.sin(rot);
+      const yr=p.x*Math.sin(rot)+p.y*Math.cos(rot);
+      const yy=yr*Math.cos(tilt)-p.z*Math.sin(tilt);
+      const zz=yr*Math.sin(tilt)+p.z*Math.cos(tilt);
+      const persp=1/(1+zz*.18);
+      projected.push({p,x:cx+xr*scale*persp,y:cy+yy*scale*persp,z:zz,persp});
+    }
+    projected.sort((a,b)=>a.z-b.z);
+    for(const q of projected){
+      const p=q.p;
+      const shimmer=(Math.sin(ms*.002+p.seed+p.x*8)+1)/2;
+      const front=Math.max(0,Math.min(1,.7-q.z));
+      let color;
+      if(shimmer>.91 || front>.82) color="#ffd0e8";
+      else if(shimmer>.52) color=`rgb(255,${25+Math.floor(front*35)},${105+Math.floor(front*35)})`;
+      else color="#bd0753";
+      const text=p.leaf ? (shimmer>.5?"*для тебя*":"тебя") : glyphs[Math.floor((p.seed+p.layer)%glyphs.length)];
+      const size=Math.max(6,Math.min(12,10*q.persp));
+      ctx.font=`bold ${size}px monospace`;
+      ctx.textAlign="center";
+      ctx.shadowColor="#ff006a";ctx.shadowBlur=7;
+      ctx.fillStyle=color;
+      ctx.globalAlpha=.72+shimmer*.28;
+      ctx.fillText(text,q.x,q.y);
+      ctx.shadowBlur=0;
+    }
+    ctx.globalAlpha=1;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
